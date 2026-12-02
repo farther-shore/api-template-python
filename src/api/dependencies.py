@@ -9,8 +9,8 @@ from fastapi import Depends
 __all__ = ["Caller", "Member"]
 
 
-def _member(fs: Caller) -> Subject:
-    return require_member(fs)
+def _member(caller: Caller) -> Subject:
+    return require_member(caller)
 
 
 Member = Annotated[Subject, Depends(_member)]

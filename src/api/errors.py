@@ -7,14 +7,19 @@ so a caller handles every failure the same way.
 import logging
 from http import HTTPStatus
 
+from farthershore_backend import ErrorCode
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from api.domain import DomainError
+from api.logs import LOGGER
 
-logger = logging.getLogger("api")
+logger = logging.getLogger(LOGGER)
+
+INVALID_REQUEST = "invalid_request"
+"""The code of a request whose body or query does not match the route's schema."""
 
 
 def install_error_handlers(app: FastAPI) -> None:
@@ -30,7 +35,7 @@ def install_error_handlers(app: FastAPI) -> None:
             {"field": ".".join(str(part) for part in item["loc"]), "problem": item["msg"]}
             for item in error.errors()
         ]
-        return JSONResponse({"error": "invalid_request", "detail": detail}, status_code=422)
+        return JSONResponse({"error": INVALID_REQUEST, "detail": detail}, status_code=422)
 
     @app.exception_handler(HTTPException)
     async def http_error(_: Request, error: HTTPException) -> JSONResponse:
@@ -40,4 +45,4 @@ def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(Exception)
     async def unexpected(request: Request, error: Exception) -> JSONResponse:
         logger.error("unhandled error", exc_info=error, extra={"path": request.url.path})
-        return JSONResponse({"error": "internal_error"}, status_code=500)
+        return JSONResponse({"error": ErrorCode.INTERNAL_ERROR.value}, status_code=500)

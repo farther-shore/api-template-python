@@ -5,6 +5,7 @@ import logging
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
+from typing import Any
 
 from farthershore_backend import Client, FartherShoreError
 from farthershore_backend.fastapi import FartherShoreMiddleware, routes
@@ -14,9 +15,9 @@ from api import health
 from api.config import Settings, get_settings
 from api.errors import install_error_handlers
 from api.examples.router import router as examples_router
-from api.logs import configure_logging
+from api.logs import LOGGER, configure_logging
 
-logger = logging.getLogger("api")
+logger = logging.getLogger(LOGGER)
 _RETRY_SECONDS = (1, 2, 5, 10)
 # How long a stopping service waits for usage still being delivered.
 _DELIVERY_TIMEOUT_SECONDS = 10
@@ -33,13 +34,8 @@ def create_app(settings: Settings | None = None, fs: Client | None = None) -> Fa
     """
     settings = settings or get_settings()
     configure_logging(settings.log_level)
-    # This serves every environment the secret key serves. For a deployment
-    # that serves one, add for example environments=[Environments.production()].
-    fs = fs or Client(
-        settings.fs_secret_key,
-        api_url=settings.fs_core_url,
-        instance_id=_instance_id(settings),
-    )
+    if fs is None:
+        fs = _client(settings)
 
     api = FastAPI(title="API")
     api.add_middleware(FartherShoreMiddleware, client=fs)
@@ -68,6 +64,22 @@ def create_app(settings: Settings | None = None, fs: Client | None = None) -> Fa
     return app
 
 
+def _client(settings: Settings) -> Client:
+    """Build the Farther Shore client from the settings, every option in code.
+
+    It serves every environment the secret key serves. For a deployment that
+    serves one, add for example ``environments=[EnvironmentSelector.production()]``.
+    """
+    options: dict[str, Any] = {}
+    if settings.fs_core_url is not None:
+        options["api_url"] = settings.fs_core_url
+    return Client(
+        secret_key=settings.fs_secret_key,
+        instance_id=_instance_id(settings),
+        **options,
+    )
+
+
 def _instance_id(settings: Settings) -> str | None:
     """Name this process: the host, and the worker when there are several."""
     if settings.hostname is None or settings.workers == 1:
@@ -89,8 +101,8 @@ async def _load(fs: Client, api: FastAPI) -> None:
             attempt += 1
             await asyncio.sleep(delay)
             continue
-        logger.info(
-            "Farther Shore is ready",
-            extra={"routes_in_sync": None if result is None else result.in_sync},
-        )
+        routes_in_sync = None
+        if result is not None:
+            routes_in_sync = result.in_sync
+        logger.info("Farther Shore is ready", extra={"routes_in_sync": routes_in_sync})
         return

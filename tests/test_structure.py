@@ -25,7 +25,9 @@ DYNAMIC_IMPORTS = {"__import__", "importlib.import_module", "import_module"}
 
 def module_name(path: Path) -> str:
     parts = path.relative_to(SRC.parent).with_suffix("").parts
-    return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+    if parts[-1] == "__init__":
+        parts = parts[:-1]
+    return ".".join(parts)
 
 
 def imported(path: Path) -> set[str]:
@@ -38,8 +40,12 @@ def imported(path: Path) -> set[str]:
         if isinstance(node, ast.Import):
             names.update(alias.name for alias in node.names)
         elif isinstance(node, ast.ImportFrom):
-            base = package[: len(package) - (node.level - 1)] if node.level else []
-            prefix = ".".join([*base, *([node.module] if node.module else [])])
+            base: list[str] = []
+            if node.level:
+                base = package[: len(package) - (node.level - 1)]
+            if node.module:
+                base = [*base, node.module]
+            prefix = ".".join(base)
             names.add(prefix)
             names.update(f"{prefix}.{alias.name}" for alias in node.names)
     return names
@@ -131,10 +137,33 @@ def test_logging_is_structured(path: Path) -> None:
             continue
         # Root-logger calls bypass the named logger; values belong in `extra`.
         assert owner != "logging", f"{path.name}:{line} logs to the root logger"
-        message = node.args[1] if method == "log" and len(node.args) > 1 else node.args[0]
+        position, expected = 0, 1
+        if method == "log":
+            position, expected = 1, 2
+        message = node.args[min(position, len(node.args) - 1)]
         assert isinstance(message, ast.Constant) and isinstance(message.value, str), (
             f"{path.name}:{line} builds its message from values; pass them as extra"
         )
-        assert len(node.args) == (2 if method == "log" else 1), (
+        assert len(node.args) == expected, (
             f"{path.name}:{line} formats values into the message; pass them as extra"
         )
+
+
+TESTS = Path(__file__).parent
+PYTHON_FILES = [*MODULES, *sorted(TESTS.rglob("*.py"))]
+
+
+def conditional_expressions(source: str) -> list[int]:
+    """Return the line of every ``a if b else c`` in the source."""
+    return [node.lineno for node in ast.walk(ast.parse(source)) if isinstance(node, ast.IfExp)]
+
+
+@pytest.mark.parametrize("path", PYTHON_FILES, ids=lambda path: path.name)
+def test_no_conditional_expressions(path: Path) -> None:
+    # An if statement names each branch; a conditional expression hides one.
+    lines = conditional_expressions(path.read_text())
+    assert not lines, f"{path.name} uses a conditional expression on lines {lines}"
+
+
+def test_the_structure_check_sees_a_conditional_expression() -> None:
+    assert conditional_expressions("value = 1 if ready else 2\n") == [1]

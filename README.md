@@ -79,7 +79,7 @@ def test_a_member_gets_an_answer(platform, client):
     response = client.post("/v1/example", headers=headers)
 
     assert response.status_code == 200
-    assert platform.header_usage(response.headers) == {"example_units": {"example_units": 1}}
+    assert platform.header_usage(response.headers) == {EXAMPLE_UNITS: {EXAMPLE_UNITS: 1}}
 ```
 
 `platform` and `client` are fixtures in `tests/conftest.py`.
@@ -96,16 +96,16 @@ def build_report(rows: int) -> Report: ...
 
 # reports/router.py: HTTP in, business logic, usage out
 @router.post("/reports", status_code=201)
-async def create_report(fs: Caller, body: ReportRequest) -> ReportResponse:
+async def create_report(caller: Caller, body: ReportRequest) -> ReportResponse:
     report = service.build_report(body.rows)
-    fs.report(Usage("report_rows", {"rows": report.rows}))
-    return ReportResponse(id=report.id, org=fs.principal.org_id)
+    caller.report(Usage(meter="report_rows", values={"rows": report.rows}))
+    return ReportResponse(id=report.id, org=caller.principal.org_id)
 ```
 
-- Ask for `fs: Caller` and the route runs only for a verified request with a
-  caller. Ask for `member: Member` to allow people but not service accounts,
-  or use `Depends(require_principal("reports:write"))` to require a
-  permission.
+- Ask for `caller: Caller` and the route runs only for a verified request
+  with a caller. Ask for `member: Member` to allow people but not service
+  accounts, or add `dependencies=[Depends(requires("reports:write"))]` (from
+  `farthershore_backend.fastapi`) to require a permission.
 - Raise `DomainError("some_code", "why")` from business logic to refuse a
   request; it is answered with `422` and `{"error": "some_code"}`, the same
   shape the gateway's refusals use.
@@ -195,11 +195,11 @@ your business. To give an environment a deployment of its own, say so where
 the client is created in `src/api/main.py`:
 
 ```python
-from farthershore_backend import Client, Environments
+from farthershore_backend import Client, EnvironmentSelector
 
 fs = Client(
-    settings.fs_secret_key,
-    environments=[Environments.production()],  # or Environments.preview("staging")
+    secret_key=settings.fs_secret_key,
+    environments=[EnvironmentSelector.production()],  # or EnvironmentSelector.preview("staging")
 )
 ```
 
@@ -207,7 +207,7 @@ A request or webhook for any other environment is then refused. This is set
 in code, never from an environment variable.
 
 When one deployment serves them all, each verified request says which one it
-is for, on `fs.environment` (`id`, `slug`, `name`, `kind`, `branch`,
+is for, on `caller.environment` (`id`, `slug`, `name`, `kind`, `branch`,
 `is_production`), and so does each webhook event. Choose the database from that label on every request; never
 keep a "current database" on the process, and never fall back from a preview
 to production.
@@ -215,13 +215,13 @@ to production.
 ```python
 # reports/router.py
 @router.get("/reports")
-async def list_reports(fs: Caller, request: Request) -> list[ReportResponse]:
-    pool = await request.app.state.databases.pool_for(fs.environment)
+async def list_reports(caller: Caller, request: Request) -> list[ReportResponse]:
+    pool = await request.app.state.databases.pool_for(caller.environment)
     ...
 ```
 
 The backend SDK's README has the full pattern for
-[Supabase and Neon branches](https://github.com/farther-shore/backend-python#preview-environments-and-databases):
+[a database per environment](https://github.com/farther-shore/backend-python#databases-per-environment):
 one connection pool per environment, opened on first use inside the app's
 lifespan and closed at shutdown, with the connection strings kept in your
 host's secrets. Farther Shore does not create, copy or delete databases or

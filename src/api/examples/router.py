@@ -9,21 +9,23 @@ from api.examples.schemas import ExampleRequest, ExampleResponse
 
 router = APIRouter(prefix="/v1", tags=["example"])
 
+EXAMPLE_UNITS = "example_units"
+"""The meter the example reports, and its one measure, as the business declares them."""
+
 
 @router.post("/example")
 async def create_example(
-    fs: Caller, member: Member, body: ExampleRequest | None = None
+    caller: Caller, member: Member, body: ExampleRequest | None = None
 ) -> ExampleResponse:
     """Answer a signed-in member, and report what the request used.
 
     The usage rides the response as signed headers: no network call is made.
     """
     greeting = service.greet((body or ExampleRequest()).message)
-    fs.report(Usage("example_units", {"example_units": greeting.units}))
-    assert fs.principal is not None and fs.signed_context is not None
+    caller.report(Usage(meter=EXAMPLE_UNITS, values={EXAMPLE_UNITS: greeting.units}))
     return ExampleResponse(
         message=greeting.message,
         member_id=member.member_id or "",
-        org=fs.principal.org_id,
-        plan_id=fs.signed_context.compiled_plan_id,
+        org=caller.principal.org_id,
+        plan_id=caller.signed_context.compiled_plan_id,
     )
