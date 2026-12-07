@@ -121,7 +121,11 @@ def test_importing_the_app_reads_no_settings_and_creates_no_client() -> None:
         f"import {', '.join(names)}\n"
     )
     result = subprocess.run(
-        [sys.executable, "-c", code], env=environment, capture_output=True, text=True, check=False
+        [sys.executable, "-W", "error", "-c", code],
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert result.returncode == 0, result.stderr[-400:]
 
