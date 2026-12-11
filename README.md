@@ -1,5 +1,7 @@
 # Farther Shore API template for Python
 
+> **⚠️ Currently broken — not suitable for production use yet.**
+
 A starter backend for a [Farther Shore](https://farthershore.com) business,
 written in Python with [FastAPI](https://fastapi.tiangolo.com) and the
 [Farther Shore backend SDK](https://github.com/farther-shore/backend-python).
