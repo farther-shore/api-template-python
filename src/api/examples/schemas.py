@@ -1,14 +1,12 @@
 """What the example route accepts and returns."""
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 
 class ExampleRequest(BaseModel):
-    """The body of ``POST /v1/example``."""
+    """The body of ``POST /v1/example``. Fields it does not know are ignored."""
 
-    model_config = ConfigDict(extra="forbid")
-
-    message: str = "Hello"
+    message: str | None = None
 
 
 class ExampleResponse(BaseModel):

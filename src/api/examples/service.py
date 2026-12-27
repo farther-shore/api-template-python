@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from api.domain import DomainError
 
 MAX_MESSAGE_LENGTH = 280
+DEFAULT_MESSAGE = "Hello"
 
 
 @dataclass(frozen=True)
@@ -20,14 +21,18 @@ class Greeting:
     units: int
 
 
-def greet(message: str) -> Greeting:
+def greet(message: str | None) -> Greeting:
     """Return the caller's message, and what producing it used.
 
+    The message is trimmed. Without one, or with a blank one, the greeting is
+    the default.
+
     Raises:
-        DomainError: The message is longer than the business allows.
+        DomainError: The trimmed message is longer than the business allows.
     """
-    if len(message) > MAX_MESSAGE_LENGTH:
+    trimmed = (message or "").strip()
+    if len(trimmed) > MAX_MESSAGE_LENGTH:
         raise DomainError(
-            "message_too_long", f"a message may have at most {MAX_MESSAGE_LENGTH} characters"
+            "message_too_long", f"message must be {MAX_MESSAGE_LENGTH} characters or fewer"
         )
-    return Greeting(message=message.strip() or "Hello", units=1)
+    return Greeting(message=trimmed or DEFAULT_MESSAGE, units=1)

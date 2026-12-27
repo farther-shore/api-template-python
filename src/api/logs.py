@@ -6,8 +6,17 @@ import sys
 from datetime import UTC, datetime
 from typing import Any
 
+from api.health import HEALTH_PATH, PROBE_METHODS, READY_PATH
+
 LOGGER = "api"
 """The name of the service's own logger."""
+
+_ACCESS_LOGGER = "uvicorn.access"
+# Where the server's access-log record carries the request's method and path.
+_ACCESS_METHOD = 1
+_ACCESS_PATH = 2
+_PROBE_METHODS = frozenset(PROBE_METHODS)
+_PROBE_PATHS = frozenset({HEALTH_PATH, READY_PATH})
 
 _STANDARD = frozenset(logging.makeLogRecord({}).__dict__) | {"message", "asctime", "color_message"}
 
@@ -34,6 +43,18 @@ class JsonFormatter(logging.Formatter):
         return json.dumps({key: _plain(value) for key, value in entry.items()}, default=str)
 
 
+class ProbeFilter(logging.Filter):
+    """Keeps the two probes out of the request log: a host calls them every few seconds."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        """Return whether the record is anything but a request for a probe."""
+        fields = record.args
+        if not isinstance(fields, tuple) or len(fields) <= _ACCESS_PATH:
+            return True
+        path = str(fields[_ACCESS_PATH]).partition("?")[0]
+        return not (fields[_ACCESS_METHOD] in _PROBE_METHODS and path in _PROBE_PATHS)
+
+
 def _plain(value: Any) -> Any:
     """Return the value if it can be written as JSON, otherwise its text."""
     try:
@@ -50,7 +71,9 @@ def configure_logging(level: str) -> None:
     root = logging.getLogger()
     root.handlers[:] = [handler]
     root.setLevel(level)
-    for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+    for name in ("uvicorn", "uvicorn.error", _ACCESS_LOGGER):
         server = logging.getLogger(name)
         server.handlers.clear()
         server.propagate = True
+    # Replaced, not added: the logging is configured again in each worker.
+    logging.getLogger(_ACCESS_LOGGER).filters[:] = [ProbeFilter()]

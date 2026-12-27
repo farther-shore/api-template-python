@@ -1,6 +1,6 @@
 {
   "name": "api-template-python",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "service": {
     "defaultName": "api",
     "rename": [
@@ -35,6 +35,11 @@
         "replace": "\"{{name_snake}}\""
       },
       {
+        "glob": "**/*.py",
+        "match": "\"api: ",
+        "replace": "\"{{name}}: "
+      },
+      {
         "glob": "**/*",
         "match": "python -m api",
         "replace": "python -m {{name_snake}}"
@@ -48,6 +53,11 @@
         "path": "README.md",
         "match": "- name: api\n",
         "replace": "- name: {{name}}\n"
+      },
+      {
+        "path": "README.md",
+        "match": "FS_BACKEND=api",
+        "replace": "FS_BACKEND={{name}}"
       },
       {
         "move": "src/api",

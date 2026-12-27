@@ -19,8 +19,6 @@ from api.logs import LOGGER, configure_logging
 
 logger = logging.getLogger(LOGGER)
 _RETRY_SECONDS = (1, 2, 5, 10)
-# How long a stopping service waits for usage still being delivered.
-_DELIVERY_TIMEOUT_SECONDS = 10
 
 
 def create_app(settings: Settings | None = None, fs: Client | None = None) -> FastAPI:
@@ -37,7 +35,12 @@ def create_app(settings: Settings | None = None, fs: Client | None = None) -> Fa
     if fs is None:
         fs = _client(settings)
 
+    # Why /readyz is not ready: startup and shutdown below tell it.
+    readiness = health.Readiness()
+
     api = FastAPI(title="API")
+    # FastAPI runs the middleware added last first. Add your own above this
+    # line, so that this one stays outermost and verifies before any other runs.
     api.add_middleware(FartherShoreMiddleware, client=fs)
     api.include_router(examples_router)
     install_error_handlers(api)
@@ -45,20 +48,25 @@ def create_app(settings: Settings | None = None, fs: Client | None = None) -> Fa
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         # The port is open before the configuration loads, so /healthz
-        # answers even when the secret key is wrong. /readyz answers 503 and
-        # every other route refuses requests until it has loaded.
-        loading = asyncio.create_task(_load(fs, api))
+        # answers even when the secret key is wrong. /readyz answers 503 with
+        # a one-word cause and every other route refuses requests until it
+        # has loaded.
+        loading = asyncio.create_task(_load(fs, api, readiness))
         yield
+        readiness.stop()
         loading.cancel()
         with suppress(asyncio.CancelledError):
             await loading
         # Usage reported after a response started may still be on its way.
-        delivered = await fs.close_async(timeout=_DELIVERY_TIMEOUT_SECONDS)
+        # The server has already given requests in flight their part of the
+        # shutdown time; this is the part kept for usage.
+        delivered = await fs.close_async(timeout=settings.usage_timeout_seconds)
         if not delivered:
             logger.warning("stopped before all usage was delivered")
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.fs = fs
+    app.state.readiness = readiness
     app.include_router(health.router)
     app.mount("/", api)
     return app
@@ -67,14 +75,16 @@ def create_app(settings: Settings | None = None, fs: Client | None = None) -> Fa
 def _client(settings: Settings) -> Client:
     """Build the Farther Shore client from the settings, every option in code.
 
-    It serves every environment the secret key serves. For a deployment that
-    serves one, add for example ``environments=[EnvironmentSelector.production()]``.
+    With no backend and environment in the settings, it serves every
+    environment the secret key serves.
     """
     options: dict[str, Any] = {}
     if settings.fs_core_url is not None:
         options["api_url"] = settings.fs_core_url
     return Client(
         secret_key=settings.fs_secret_key,
+        backend=settings.fs_backend,
+        environment=settings.fs_environment,
         instance_id=_instance_id(settings),
         **options,
     )
@@ -87,13 +97,18 @@ def _instance_id(settings: Settings) -> str | None:
     return f"{settings.hostname}-{os.getpid()}"
 
 
-async def _load(fs: Client, api: FastAPI) -> None:
-    """Load the Farther Shore configuration, retrying until it succeeds."""
+async def _load(fs: Client, api: FastAPI, readiness: health.Readiness) -> None:
+    """Load the Farther Shore configuration, retrying until it succeeds.
+
+    Each attempt's outcome is told to ``readiness``, so ``/readyz`` can name
+    why the service is not ready.
+    """
     attempt = 0
     while True:
         try:
             result = await fs.ready_async(routes(api))
         except FartherShoreError as error:
+            readiness.load_failed(error)
             delay = _RETRY_SECONDS[min(attempt, len(_RETRY_SECONDS) - 1)]
             logger.error(
                 "Farther Shore is not ready", extra={"error": error.code, "retry_in": delay}
@@ -101,6 +116,7 @@ async def _load(fs: Client, api: FastAPI) -> None:
             attempt += 1
             await asyncio.sleep(delay)
             continue
+        readiness.loaded()
         routes_in_sync = None
         if result is not None:
             routes_in_sync = result.in_sync
