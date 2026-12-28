@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-28
+
+- Use farthershore-backend 0.5.0, which can record analytics events with `track`.
+
 ## [0.4.0] - 2026-12-25
 
 This version behaves the same as the Node, Go and Rust templates.
