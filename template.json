@@ -1,6 +1,6 @@
 {
   "name": "api-template-python",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "service": {
     "defaultName": "api",
     "rename": [
@@ -189,6 +189,7 @@
       "bisect",
       "builtins",
       "bz2",
+      "c3c6d6eb3d8a84a684cb__mypyc",
       "cProfile",
       "calendar",
       "cffi",

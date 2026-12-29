@@ -4,16 +4,16 @@ build-backend = "hatchling.build"
 
 [project]
 name = "api"
-version = "0.4.1"
+version = "0.4.2"
 description = "A starter backend for a Farther Shore business."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-  "farthershore-backend[fastapi]==0.5.0",
+  "farthershore-backend[fastapi]==0.5.1",
   # The published SDK predates its FastAPI-extra bound. Keep fresh installs
-  # safe too: OTel 1.46 deprecates FastAPI's _logs import and breaks requests.
+  # safe too: a later OTel may remove the _logs import older FastAPI uses.
   # https://github.com/fastapi/fastapi/discussions/16870
-  "opentelemetry-api>=1.44,<1.46",
+  "opentelemetry-api>=1.44,!=1.46.0,<1.47",
   "pydantic-settings>=2.6",
   "uvicorn>=0.32",
 ]
@@ -21,9 +21,9 @@ dependencies = [
 [dependency-groups]
 dev = [
   "httpx2>=2",
-  "mypy==2.4.1",
+  "mypy==2.5.0",
   "pytest>=8",
-  "ruff==0.17.6",
+  "ruff==0.17.8",
 ]
 
 [tool.hatch.build.targets.wheel]

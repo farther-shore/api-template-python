@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-29
+
+- Use farthershore-backend 0.5.1, and allow OpenTelemetry API 1.46 except 1.46.0,
+  on which older FastAPI versions fail every request.
+
 ## [0.4.1] - 2026-12-28
 
 - Use farthershore-backend 0.5.0, which can record analytics events with `track`.
