@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "api"
-version = "0.4.2"
+version = "0.4.3"
 description = "A starter backend for a Farther Shore business."
 readme = "README.md"
 requires-python = ">=3.11"

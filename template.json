@@ -1,6 +1,6 @@
 {
   "name": "api-template-python",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "service": {
     "defaultName": "api",
     "rename": [
@@ -116,6 +116,7 @@
       "_lsprof",
       "_lzma",
       "_markupbase",
+      "_math_integer",
       "_md5",
       "_multibytecodec",
       "_multiprocessing",
@@ -305,6 +306,7 @@
       "posixpath",
       "pprint",
       "profile",
+      "profiling",
       "pstats",
       "pty",
       "pwd",

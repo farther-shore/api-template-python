@@ -1,4 +1,4 @@
-FROM python:3.14-slim AS build
+FROM python:3.15-slim AS build
 
 WORKDIR /src
 RUN python -m venv /venv
@@ -7,7 +7,7 @@ COPY pyproject.toml README.md ./
 COPY src ./src
 RUN /venv/bin/pip install --no-cache-dir --disable-pip-version-check .
 
-FROM python:3.14-slim
+FROM python:3.15-slim
 
 ENV PATH=/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \

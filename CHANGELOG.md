@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-29
+
+- The container image runs Python 3.15, and CI tests it.
+- A new service cannot be named `profiling`, a module that Python 3.15 adds.
+
 ## [0.4.2] - 2026-12-29
 
 - Use farthershore-backend 0.5.1, and allow OpenTelemetry API 1.46 except 1.46.0,
