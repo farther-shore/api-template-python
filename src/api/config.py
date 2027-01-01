@@ -17,8 +17,9 @@ _SECRET_KEY_PREFIXES = ("fsrt_live_", "fsrt_test_")
 _SECRET_KEY_PROBLEM = f"FS_SECRET_KEY must start with {' or '.join(_SECRET_KEY_PREFIXES)}"
 # What a missing key is answered with. The other templates say the same.
 _KEY_NOT_SET = (
-    "FS_SECRET_KEY is not set. Set the business's default secret key on this host "
-    "(it was shown once when the business was created; "
+    "FS_SECRET_KEY is not set. Create a secret key with "
+    "`farthershore backends keys create <business> --for all` and set it on this host "
+    "(it is shown once; "
     "`farthershore docs read backend/connect` covers replacing a lost one)"
 )
 # What a backend named without its environment is answered with. The other

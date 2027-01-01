@@ -10,8 +10,9 @@ from pydantic import ValidationError
 from api.config import Settings, problems
 
 KEY_NOT_SET = (
-    "FS_SECRET_KEY is not set. Set the business's default secret key on this host "
-    "(it was shown once when the business was created; "
+    "FS_SECRET_KEY is not set. Create a secret key with "
+    "`farthershore backends keys create <business> --for all` and set it on this host "
+    "(it is shown once; "
     "`farthershore docs read backend/connect` covers replacing a lost one)"
 )
 WRONG_PREFIX = "FS_SECRET_KEY must start with fsrt_live_ or fsrt_test_"

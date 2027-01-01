@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.4.4] - 2027-01-01
+
+- A missing `FS_SECRET_KEY` is answered with the command that creates one, `farthershore backends keys create <business> --for all`. A business has no secret key until one is created.
+
 ## [0.4.3] - 2026-12-29
 
 - The container image runs Python 3.15, and CI tests it.

@@ -188,8 +188,9 @@ def test_a_secret_key_that_is_missing_empty_or_blank_is_not_set(
     assert caught.value.error_count() == 1
     # The same sentence in every template.
     assert caught.value.errors()[0]["msg"] == (
-        "Value error, FS_SECRET_KEY is not set. Set the business's default secret key "
-        "on this host (it was shown once when the business was created; "
+        "Value error, FS_SECRET_KEY is not set. Create a secret key with "
+        "`farthershore backends keys create <business> --for all` and set it on this host "
+        "(it is shown once; "
         "`farthershore docs read backend/connect` covers replacing a lost one)"
     )
 
